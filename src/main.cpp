@@ -1,16 +1,22 @@
 #include <Arduino.h>
 #include <NewPing.h>
+#include <HCSR04.h>
 
 // put function declarations here:
 int myFunction(int, int);
 int valorSensor;
+
+UltraSonicDistanceSensor distanceSensor(4, 5);
+
 //Pines del sensor ultrasonido
 const int PIN_Trigger_Sensor = 4;
 const int PIN_Echo_Sensor = 5;
 //////////////////////////////
 //Pines del motor de vibracion
-const int PIN_Motor_Vibracion = 1;
+const int PIN_Motor_Vibracion = 18;
 //////////////////////////////
+bool objetoCercano = true;
+bool objetoAnterior = true;
 //Timer hardware
 hw_timer_t * timer = NULL;
 uint64_t tiempoReg;
@@ -40,12 +46,19 @@ void IRAM_ATTR detectaEcho(){
 
   timerStop(timer);
   tiempoReg = timerRead(timer);//microsegundos
-
   //Distance = (ECHO high level time X ultrasonic velocity (Speed of Sound in air 340m/sec) / 2
   distancia = (tiempoReg * 0.000001) * 340 / 2;
-
 }
 
+void waitForPin(int pin){
+  while (digitalRead(pin) == LOW) {
+    // Espera activa hasta que el pin cambie a HIGH
+  }
+}
+
+float calculaDistancia(uint64_t tiempoMicrosegundos){
+  return (tiempoMicrosegundos * 0.000001) * 340 / 2;
+}
 
 void setup() {
   // put your setup code here, to run once:
@@ -70,6 +83,7 @@ void setup() {
   //pinMode(PIN_Motor_Vibracion, OUTPUT);
 
   attachInterrupt(digitalPinToInterrupt(PIN_Echo_Sensor), detectaEcho, CHANGE);
+  
 
 }
 
@@ -82,8 +96,29 @@ void loop() {
   tiempoReg=0;
   //cuando echo devuelva pulso -> se para timer
   //se calcula distancia con la duracion de timer
+  distancia = distanceSensor.measureDistanceCm();
+  //Serial.println(distancia);
+  if (distancia < 0.5 && distancia > 0){
+    
+    digitalWrite(PIN_Motor_Vibracion, HIGH);
+    objetoCercano = true;
+    
+    
+  } else if(distancia > 0.5 || distancia == -1){
+    digitalWrite(PIN_Motor_Vibracion, LOW);
+    objetoCercano = false;
+    
+  }
 
-  Serial.println(distancia);
+  if(objetoCercano && !objetoAnterior){
+      Serial.println("Objeto cercano");
+      objetoAnterior = true;
+    } else if (!objetoCercano && objetoAnterior){
+      Serial.println("Objeto no detectado");
+      objetoAnterior = false;
+    } 
+
+
 
   //Testeo motor
   /*digitalWrite(5, HIGH);
