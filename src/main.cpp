@@ -6,7 +6,6 @@
 int myFunction(int, int);
 int valorSensor;
 
-UltraSonicDistanceSensor distanceSensor(4, 5);
 
 //Pines del sensor ultrasonido
 const int PIN_Trigger_Sensor = 4;
@@ -24,40 +23,64 @@ uint64_t tiempoReg;
 float distancia=0;
 
 void activarPulso(int pin, unsigned long duracion) {
-  static unsigned long tiempoInicio = 0;
-  static bool activo = false;
 
-  // Si no está activo, lo encendemos y guardamos la hora
-  if (!activo) {
-    digitalWrite(pin, HIGH);
-    tiempoInicio = micros();
-    activo = true;
-  }
-
-  // Si ya pasó el tiempo, lo apagamos y reseteamos
-  if (activo && (micros() - tiempoInicio >= duracion)) {
-    digitalWrite(pin, LOW);
-    activo = false;
-  }
+  digitalWrite(pin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(pin, HIGH);
+  delayMicroseconds(duracion);
+  digitalWrite(pin, LOW);
 }
 
 //Interrupcion externa del pin Echo
-void IRAM_ATTR detectaEcho(){
+/*void IRAM_ATTR detectaEcho(){
 
   timerStop(timer);
   tiempoReg = timerRead(timer);//microsegundos
   //Distance = (ECHO high level time X ultrasonic velocity (Speed of Sound in air 340m/sec) / 2
   distancia = (tiempoReg * 0.000001) * 340 / 2;
-}
+}*/
 
-void waitForPin(int pin){
-  while (digitalRead(pin) == LOW) {
-    // Espera activa hasta que el pin cambie a HIGH
+bool waitForPin(int pin, int estado, unsigned long timeoutUs){
+  unsigned long inicio = micros();
+  while (digitalRead(pin) != estado) {
+    if (micros() - inicio > timeoutUs) {
+      return false;
+    }
   }
+  return true;
 }
 
 float calculaDistancia(uint64_t tiempoMicrosegundos){
   return (tiempoMicrosegundos * 0.000001) * 340 / 2;
+}
+
+long pulsoVuelta(){
+
+  activarPulso(PIN_Trigger_Sensor, 10);
+  //empiezo time hardware
+  timerRestart(timer);
+  timerStart(timer);
+  
+  if (!waitForPin(PIN_Echo_Sensor, HIGH, 25000)) {
+    return 0;
+  }
+
+  timerWrite(timer, 0);
+  timerStart(timer);
+
+  // Esperar a que Echo baje
+  while (digitalRead(PIN_Echo_Sensor) == HIGH) {
+    // espera activa
+  }
+
+  timerStop(timer);
+
+  tiempoReg = timerRead(timer);
+  
+  
+
+  return tiempoReg;
+
 }
 
 void setup() {
@@ -82,43 +105,44 @@ void setup() {
   //Pin del motor de vibracion
   //pinMode(PIN_Motor_Vibracion, OUTPUT);
 
-  attachInterrupt(digitalPinToInterrupt(PIN_Echo_Sensor), detectaEcho, CHANGE);
+  //attachInterrupt(digitalPinToInterrupt(PIN_Echo_Sensor), detectaEcho, CHANGE);
   
 
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
-  activarPulso(PIN_Trigger_Sensor, 10);
-  //empiezo time hardware
-  timerRestart(timer);
-  timerStart(timer);
-  tiempoReg=0;
-  //cuando echo devuelva pulso -> se para timer
-  //se calcula distancia con la duracion de timer
-  distancia = distanceSensor.measureDistanceCm();
-  //Serial.println(distancia);
-  if (distancia < 0.5 && distancia > 0){
+
+  //Espero a que el pin Echo se ponga en HIGH
+  
+  //Registrar tiempo
+  //Calcular distancia
+  long tiempo;
+  tiempo = pulsoVuelta();
+  distancia = calculaDistancia(tiempo);
+  // Serial.println("Distancia: ");
+  Serial.println(distancia);
+
+  if (distancia != 0){
     
     digitalWrite(PIN_Motor_Vibracion, HIGH);
     objetoCercano = true;
     
     
-  } else if(distancia > 0.5 || distancia == -1){
+  } else {
     digitalWrite(PIN_Motor_Vibracion, LOW);
     objetoCercano = false;
     
   }
-
-  if(objetoCercano && !objetoAnterior){
+  
+  /*if(objetoCercano && !objetoAnterior){
       Serial.println("Objeto cercano");
       objetoAnterior = true;
     } else if (!objetoCercano && objetoAnterior){
       Serial.println("Objeto no detectado");
       objetoAnterior = false;
-    } 
-
-
+    }
+*/
 
   //Testeo motor
   /*digitalWrite(5, HIGH);
