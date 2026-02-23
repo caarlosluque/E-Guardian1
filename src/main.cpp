@@ -120,10 +120,9 @@ void loop() {
   long tiempo;
   tiempo = pulsoVuelta();
   distancia = calculaDistancia(tiempo);
-  // Serial.println("Distancia: ");
   Serial.println(distancia);
 
-  if (distancia != 0){
+  if (distancia < 0.8){
     
     digitalWrite(PIN_Motor_Vibracion, HIGH);
     objetoCercano = true;
@@ -135,14 +134,14 @@ void loop() {
     
   }
   
-  /*if(objetoCercano && !objetoAnterior){
+  if(objetoCercano && !objetoAnterior){
       Serial.println("Objeto cercano");
       objetoAnterior = true;
     } else if (!objetoCercano && objetoAnterior){
       Serial.println("Objeto no detectado");
       objetoAnterior = false;
     }
-*/
+
 
   //Testeo motor
   /*digitalWrite(5, HIGH);
@@ -152,7 +151,7 @@ void loop() {
   delay(2000);*/
   ////////////////////////////////////////////
 
-
+  delay(60);
 
 }
 
